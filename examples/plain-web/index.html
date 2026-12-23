@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- telltale on a page without React (Astro, Svelte, plain HTML). In Astro, put the script in a layout. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>telltale example</title></head>
+<body>
+  <form id="feedback">
+    <label>What went wrong, or what would help?
+      <textarea name="text" rows="6" maxlength="4000" required></textarea>
+    </label>
+    <button type="submit">Send feedback</button>
+    <p id="feedback-status" role="status"></p>
+  </form>
+
+  <script type="module">
+    import * as tt from './vendor/telltale/telltale-core.js'
+
+    tt.init({ endpoint: '/api/v1', release: 'dev' }) // add authFetch: myFetch if the API needs a sign-in
+    tt.setRoute('/contact') // a fixed pattern for this page, never the real URL
+
+    addEventListener('error', (e) => tt.report('js_error', { message: e.error?.message || e.message, detail: tt.errDetail(e.error) }))
+    addEventListener('unhandledrejection', (e) => tt.report('unhandled_rejection', { message: e.reason?.message || String(e.reason), detail: tt.errDetail(e.reason) }))
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tt.flush() })
+
+    const form = document.getElementById('feedback')
+    const status = document.getElementById('feedback-status')
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault()
+      try {
+        await tt.sendFeedback({ text: form.text.value.trim() })
+        form.reset(); status.textContent = 'Thanks, we read every note.'
+      } catch (err) {
+        status.textContent = [401, 404, 405].includes(err.status) ? 'Sign in to send feedback.' : 'That did not send. Please try again.'
+      }
+    })
+  </script>
+</body>
+</html>

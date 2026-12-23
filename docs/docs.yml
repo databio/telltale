@@ -1,0 +1,25 @@
+# Nav for the telltale docs. The docs site build reads this file and makes the
+# sidebar group from it, so the nav lives here, next to the pages.
+site_name: telltale
+nav:
+  - Overview: index.md
+  - Getting started: getting-started.md
+  - How-to guides:
+      - Label your agents: how-to/label-agents.md
+      - Add feedback to an app with sign-in: how-to/feedback-with-sign-in.md
+      - Put the console inside your app: how-to/console-in-your-app.md
+      - Take feedback from agents: how-to/agent-feedback.md
+      - Take screenshots with feedback: how-to/feedback-images.md
+      - Show senders their own notes: how-to/sender-notes.md
+      - Run the reviewer: how-to/run-the-reviewer.md
+  - Reference:
+      - Configuration: reference/configuration.md
+      - Python package: reference/python.md
+      - Node package: reference/node.md
+      - Client core: reference/client.md
+      - API: reference/api.md
+      - Console: reference/console.md
+      - Command line: reference/cli.md
+      - Reviewer: reference/reviewer.md
+  - How it works: how-it-works.md
+  - Changelog: changelog.md

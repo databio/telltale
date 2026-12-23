@@ -1,0 +1,65 @@
+name: Run pytests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.14"]
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v6
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v6
+
+    - name: Run pytest tests
+      working-directory: python
+      run: uv run --python ${{ matrix.python-version }} --extra test pytest tests
+
+    - name: Run the traffic simulator's tests
+      working-directory: sim
+      run: uv run --python ${{ matrix.python-version }} --project ../python --extra test pytest tests
+
+  node:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        package: [node, js, console]
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-node@v6
+      with:
+        node-version: "22"
+    - run: npm ci
+      working-directory: ${{ matrix.package }}
+    - run: npm test
+      working-directory: ${{ matrix.package }}
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-python@v6
+      with:
+        python-version: "3.12"
+    - uses: astral-sh/setup-uv@v6
+    - uses: actions/setup-node@v6
+      with:
+        node-version: "22"
+    - run: npm ci
+      working-directory: node
+    - run: npm ci
+      working-directory: js
+    - run: scripts/test-integration.sh

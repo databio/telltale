@@ -1,0 +1,17 @@
+{
+  "name": "telltale-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "telltale client core for any JavaScript platform. Zero runtime dependencies; copy it into src/vendor/telltale/ with scripts/vendor.sh js <dest>.",
+  "license": "BSD-2-Clause",
+  "repository": "github:databio/telltale",
+  "scripts": {
+    "test": "vitest run",
+    "test:hermes": "test/hermes/run.sh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.5",
+    "vitest": "^2.1.0"
+  }
+}

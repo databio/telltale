@@ -1,0 +1,58 @@
+[project]
+name = "telltale"
+version = "0.1.0"
+description = "Usage and feedback capture for web apps, the API that serves what it records, and the command line and reviewer that read it"
+readme = "README.md"
+license = "BSD-2-Clause"
+requires-python = ">=3.11"
+authors = [
+    { name = "Nathan Sheffield" },
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+# the API client, the `telltale` command and the reviewer; capture and the API are the server extra
+dependencies = ["httpx>=0.27"]
+
+[project.optional-dependencies]
+server = ["sqlalchemy>=2", "starlette", "fastapi>=0.100", "pydantic>=2", "uvicorn"]
+postgres = ["psycopg[binary]"]
+mysql = ["pymysql"]
+assertion = ["cryptography"]              # TELLTALE_TRUSTED_ISSUER: a trusted issuer's signed calls
+review = ["anthropic"]                    # the reviewer's fallback when the claude command fails
+test = ["telltale[server,postgres,mysql,assertion]", "pytest"]
+
+[project.scripts]
+telltale = "telltale.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/databio/telltale"
+Documentation = "https://docs.databio.org/telltale/"
+
+[dependency-groups]
+dev = ["ruff==0.17.1"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["telltale"]
+
+[tool.pytest.ini_options]
+addopts = "-rfE"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["F403", "F405", "E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["telltale"]

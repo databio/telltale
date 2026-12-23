@@ -1,0 +1,600 @@
+[
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Origin": "https://app.example.org"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "browser",
+      "name": "web",
+      "version": null,
+      "surface": "ui"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Referer": "https://app.example.org/search?q=1"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "browser",
+      "name": "web",
+      "version": null,
+      "surface": "ui"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Origin": "https://evil.example.com"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "browser",
+      "name": "unknown-origin",
+      "version": null,
+      "surface": "ui"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "browser",
+      "name": "unknown-origin",
+      "version": null,
+      "surface": "ui"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "X-Telltale-Client": "web/1.4.2"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "browser",
+      "name": "web",
+      "version": "1.4.2",
+      "surface": "ui"
+    }
+  },
+  {
+    "headers": {
+      "user-agent": "python-requests/2.31.0",
+      "x-telltale-client": "web/1.0"
+    },
+    "path": "/api",
+    "expected": {
+      "type": "browser",
+      "name": "web",
+      "version": "1.0",
+      "surface": "ui"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "python-requests/2.31.0",
+      "X-Client-Name": "claude-code/2.1.0"
+    },
+    "path": "/api",
+    "expected": {
+      "type": "agent",
+      "name": "claude-code",
+      "version": "2.1.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "python-requests/2.31.0",
+      "X-Client-Name": "labscript/0.3"
+    },
+    "path": "/api",
+    "expected": {
+      "type": "own_client",
+      "name": "labscript",
+      "version": "0.3",
+      "surface": "cli"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "myapp-cli/0.4.2"
+    },
+    "own_clients": [
+      "myapp-cli/"
+    ],
+    "path": "/api/v1/projects",
+    "expected": {
+      "type": "own_client",
+      "name": "myapp-cli",
+      "version": "0.4.2",
+      "surface": "cli"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "myappR/1.0.3 httr/1.4.7"
+    },
+    "own_clients": [
+      "myappR/"
+    ],
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "own_client",
+      "name": "myappr",
+      "version": "1.0.3",
+      "surface": "cli"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "otherapp-cli/0.9.0 (linux)"
+    },
+    "own_clients": [
+      "myapp-cli/",
+      "otherapp-cli/"
+    ],
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "own_client",
+      "name": "otherapp-cli",
+      "version": "0.9.0",
+      "surface": "cli"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "mylib/0.2.1 python-requests/2.31.0"
+    },
+    "own_clients": [
+      "mylib/"
+    ],
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "own_client",
+      "name": "mylib",
+      "version": "0.2.1",
+      "surface": "cli"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Claude-User"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "agent",
+      "name": "claude-user",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "agent",
+      "name": "claude-user",
+      "version": "1.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "claude-code/2.1.4 (external, cli)"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "agent",
+      "name": "claude-code",
+      "version": "2.1.4",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "agent",
+      "name": "chatgpt-user",
+      "version": "1.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "agent",
+      "name": "oai-searchbot",
+      "version": "1.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "agent",
+      "name": "perplexity-user",
+      "version": "1.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Cursor/0.42.3 Mozilla/5.0"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "agent",
+      "name": "cursor",
+      "version": "0.42.3",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "GitHubCopilotChat/0.22.0"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "agent",
+      "name": "copilot",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "crawler",
+      "name": "googlebot",
+      "version": "2.1",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "crawler",
+      "name": "bingbot",
+      "version": "2.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.1; +https://openai.com/gptbot)"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "crawler",
+      "name": "gptbot",
+      "version": "1.1",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "crawler",
+      "name": "claudebot",
+      "version": "1.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "CCBot/2.0 (https://commoncrawl.org/faq/)"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "crawler",
+      "name": "ccbot",
+      "version": "2.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "crawler",
+      "name": "bytespider",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "crawler",
+      "name": "facebookexternalhit",
+      "version": "1.1",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "crawler",
+      "name": "ahrefsbot",
+      "version": "7.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "SomeSpider/3.2"
+    },
+    "path": "/x",
+    "expected": {
+      "type": "crawler",
+      "name": "somespider",
+      "version": "3.2",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "python-requests/2.31.0"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "python-requests",
+      "version": "2.31.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "python-httpx/0.27.0"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "python-httpx",
+      "version": "0.27.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Python/3.12 aiohttp/3.9.1"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "aiohttp",
+      "version": "3.9.1",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "curl/8.4.0"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "curl",
+      "version": "8.4.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Wget/1.21.4"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "wget",
+      "version": "1.21.4",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "node-fetch/1.0 (+https://github.com/bitinn/node-fetch)"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "node-fetch",
+      "version": "1.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "undici"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "undici",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "axios/1.6.2"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "axios",
+      "version": "1.6.2",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Go-http-client/2.0"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "go-http-client",
+      "version": "2.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "libcurl/7.88.1 r-curl/5.0.0 httr/1.4.7"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "httr",
+      "version": "1.4.7",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "libcurl/7.88.1"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "libcurl",
+      "version": "7.88.1",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "R (4.3.1 x86_64-pc-linux-gnu x86_64 linux-gnu)"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "script",
+      "name": "r",
+      "version": "4.3.1",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "python-requests/2.31.0"
+    },
+    "path": "/mcp",
+    "expected": {
+      "type": "script",
+      "name": "python-requests",
+      "version": "2.31.0",
+      "surface": "mcp"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "python-requests/2.31.0"
+    },
+    "path": "/mcp/messages",
+    "expected": {
+      "type": "script",
+      "name": "python-requests",
+      "version": "2.31.0",
+      "surface": "mcp"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "python-requests/2.31.0"
+    },
+    "path": "/mcpx",
+    "expected": {
+      "type": "script",
+      "name": "python-requests",
+      "version": "2.31.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "node"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "unknown",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {},
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "unknown",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Dalvik/2.1.0"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "unknown",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "node"
+    },
+    "path": "/mcp",
+    "mcp_client_info": {
+      "name": "Claude-Code",
+      "version": "2.1"
+    },
+    "expected": {
+      "type": "agent",
+      "name": "claude-code",
+      "version": "2.1",
+      "surface": "mcp"
+    }
+  }
+]

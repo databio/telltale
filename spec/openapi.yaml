@@ -1,0 +1,551 @@
+openapi: 3.1.0
+info:
+  title: telltale API
+  version: "3"
+  description: |
+    The telltale API (API version 3, data model schema version 5). It reads and triages what telltale
+    captured: problems (groups), feedback, and the review queue of proposals.
+
+    Base URL: `{api_prefix}/_telltale` inside a host app, or `/` when run standalone.
+
+    Two bearer keys exist. The **read key** may call GET endpoints only. The **admin key** may call everything.
+    Keys shorter than 16 characters are refused by the server at start up. If no key, login hook or trusted issuer
+    is configured the API is not there.
+
+    A caller without valid credentials gets what the host answers for the same request to a path it does not have:
+    usually a 404 with the host's own body (FastAPI's `{"detail": "Not Found"}`, Express's page, or the host's own),
+    or a 405 when the host has a catch-all route that takes only GET, with no `WWW-Authenticate` header (SPEC
+    section 7). So does a method a route does not take. Nothing in the answer says that the app runs telltale.
+
+    A host app may also accept its own login (an `authorize` hook, SPEC section 7.1). A bearer that is not a
+    telltale key is then handed to the app, not refused; `GET /whoami` tells a client what it may do.
+
+    An API mounted inside an app serves that app only (another `app` value is 404). On the standalone server the query
+    parameter `app` is needed only when the store holds more than one app; the server answers 400 if it is ambiguous.
+    Feedback is returned as `text_scrubbed` only: the text as typed is never stored, and `contact` is returned
+    only to an admin signed in through the app's own login or through a trusted issuer, never to a key holder.
+    The feedback `sender_key` is stored but never returned, to anyone.
+
+    Writes need `Content-Type: application/json` (415). A body over 256 KB is 413. After 20 refused calls in a minute from one
+    address, every call from it gets the same no-access answer until the minute has passed, valid key or not.
+  license: {name: BSD-2-Clause, identifier: BSD-2-Clause}
+servers:
+  - url: "{base}"
+    variables:
+      base: {default: "http://localhost:8000/_telltale", description: "Where the API is mounted."}
+security:
+  - readKey: []
+  - adminKey: []
+tags:
+  - {name: status, description: Service information}
+  - {name: groups, description: Problems seen in traffic}
+  - {name: feedback, description: Messages from users}
+  - {name: proposals, description: The review queue}
+  - {name: console, description: Static admin console}
+paths:
+  /whoami:
+    get:
+      tags: [status]
+      operationId: getWhoami
+      summary: What the caller may do, and how it was decided
+      description: "`via` is `key` when the bearer is a telltale key, `issuer` when a trusted issuer's signed token decided (SPEC section 7.1), `app` when the host app's own login (an authorize hook) decided. The no-access answer when none accepts the request."
+      security: [{readKey: []}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Whoami"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /meta:
+    get:
+      tags: [status]
+      operationId: getMeta
+      summary: What this server holds
+      security: [{readKey: []}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Meta"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /health:
+    get:
+      tags: [status]
+      operationId: getHealth
+      summary: Store and buffer health
+      security: [{readKey: []}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Health"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /summary:
+    get:
+      tags: [status]
+      operationId: getSummary
+      summary: Totals for a time window
+      security: [{readKey: []}]
+      parameters:
+        - {$ref: "#/components/parameters/app"}
+        - {$ref: "#/components/parameters/since"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Summary"}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Invalid"}
+  /usage:
+    get:
+      tags: [status]
+      operationId: getUsage
+      summary: Requests over time, in hour or day buckets, split by surface, client type or route
+      description: |
+        Reads the hour table, which outlives the minute rows (SPEC section 7). `since` is rounded down to the hour and
+        `until` up, so the hour in progress is included; `since` must be before `until` (400). Every bucket in the
+        window is listed, zeros included. A day bucket's `start` is the local date in `tz`; an hour bucket's is the UTC
+        start of the hour. An hour belongs to the local day its start falls in (in a zone with a non-whole-hour offset
+        that is off by the fraction of an hour each day).
+
+        `background=exclude` (the default) leaves out MCP protocol traffic (surface `mcp`, method other than `TOOL`)
+        and the routes the app names in `TELLTALE_BACKGROUND_ROUTES`. With `include`, the requests over all buckets add
+        up to `/summary`'s `requests` for the same window.
+      security: [{readKey: []}]
+      parameters:
+        - {$ref: "#/components/parameters/app"}
+        - name: since
+          in: query
+          description: "Start of the window, ISO-8601; default 30 days ago. Rounded down to the hour."
+          schema: {type: string, format: date-time}
+        - name: until
+          in: query
+          description: "End of the window, ISO-8601; default now. Rounded up to the hour."
+          schema: {type: string, format: date-time}
+        - name: bucket
+          in: query
+          description: "`hour` (at most 31 days) or `day`. Default `hour` for a window of 7 days or less, else `day`."
+          schema: {enum: [hour, day]}
+        - name: by
+          in: query
+          description: "How each bucket is split. `route` keeps the 8 busiest routes and folds the rest into `other`."
+          schema: {enum: [surface, client_type, route], default: surface}
+        - name: tz
+          in: query
+          description: "IANA time zone for day boundaries and labels, such as `America/New_York`. Unknown is 400."
+          schema: {type: string, default: UTC}
+        - name: background
+          in: query
+          schema: {enum: [exclude, include], default: exclude}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Usage"}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Invalid"}
+  /queue:
+    get:
+      tags: [proposals]
+      operationId: getQueue
+      summary: Everything waiting for a human, newest first
+      description: |
+        `open` means proposals with status `new` or `accepted`, groups with status `new`,
+        and feedback with status `new` or `triaged`. Any other `status` value filters every type to exactly that status
+        (an unknown value gives an empty list). Sorted by `ts` descending (`updated` for proposals, `last_seen` for groups).
+        `since` is applied only when passed; there is no default window, so old open items stay in the queue.
+      security: [{readKey: []}]
+      parameters:
+        - {$ref: "#/components/parameters/app"}
+        - name: status
+          in: query
+          schema: {type: string, default: open}
+        - {$ref: "#/components/parameters/since"}
+        - {$ref: "#/components/parameters/limit"}
+        - {$ref: "#/components/parameters/offset"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/QueueItem"}}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Invalid"}
+  /groups:
+    get:
+      tags: [groups]
+      operationId: listGroups
+      summary: Problems seen in the window, most frequent first
+      security: [{readKey: []}]
+      parameters:
+        - {$ref: "#/components/parameters/app"}
+        - {$ref: "#/components/parameters/since"}
+        - name: status
+          in: query
+          schema: {$ref: "data-model.schema.json#/$defs/group/properties/status"}
+        - name: kind
+          in: query
+          schema: {$ref: "data-model.schema.json#/$defs/group/properties/kind"}
+        - {$ref: "#/components/parameters/limit"}
+        - {$ref: "#/components/parameters/offset"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: array, items: {$ref: "data-model.schema.json#/$defs/group"}}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Invalid"}
+  /groups/{fingerprint}:
+    parameters:
+      - {name: fingerprint, in: path, required: true, schema: {type: string, minLength: 16, maxLength: 16}}
+    get:
+      tags: [groups]
+      operationId: getGroup
+      summary: One group with its sample events
+      description: "`samples` holds full scrubbed events here. `entities` is added when the host app gave a resolver."
+      security: [{readKey: []}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "data-model.schema.json#/$defs/group"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [groups]
+      operationId: patchGroup
+      summary: Change a group's status, link or note
+      security: [{adminKey: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/GroupPatch"}}}}
+      responses:
+        "200": {description: The updated group, content: {application/json: {schema: {$ref: "data-model.schema.json#/$defs/group"}}}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "415": {$ref: "#/components/responses/NotJson"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Invalid"}
+  /feedback:
+    get:
+      tags: [feedback]
+      operationId: listFeedback
+      summary: Feedback in the window, newest first (never text or contact)
+      security: [{readKey: []}]
+      parameters:
+        - {$ref: "#/components/parameters/app"}
+        - {$ref: "#/components/parameters/since"}
+        - name: status
+          in: query
+          schema: {$ref: "data-model.schema.json#/$defs/feedback/properties/status"}
+        - {$ref: "#/components/parameters/limit"}
+        - {$ref: "#/components/parameters/offset"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: array, items: {$ref: "data-model.schema.json#/$defs/feedback"}}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Invalid"}
+  /feedback/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [feedback]
+      operationId: getFeedback
+      summary: One feedback item (same shape as the list)
+      security: [{readKey: []}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "data-model.schema.json#/$defs/feedback"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [feedback]
+      operationId: patchFeedback
+      summary: Change a feedback item's status, link, note or reply
+      description: |
+        `note` is internal; `reply` is meant for the sender, who may see it. Every PATCH that sets a field also sets
+        `updated` to now.
+      security: [{adminKey: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/FeedbackPatch"}}}}
+      responses:
+        "200": {description: The updated item, content: {application/json: {schema: {$ref: "data-model.schema.json#/$defs/feedback"}}}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "415": {$ref: "#/components/responses/NotJson"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Invalid"}
+  /feedback/{id}/image:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {$ref: "#/components/parameters/app"}
+    get:
+      tags: [feedback]
+      operationId: getFeedbackImage
+      security: [{readKey: []}]
+      summary: "Optional (SPEC 11): the picture sent with a note. Only an admin signed in through the app or a trusted issuer gets it; a key holder gets 403."
+      responses:
+        "200": {description: The picture, content: {image/png: {}, image/jpeg: {}, image/webp: {}}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /proposals:
+    get:
+      tags: [proposals]
+      operationId: listProposals
+      summary: Proposals, most recently updated first
+      description: "`since` filters on `updated` and is applied only when passed (no default window)."
+      security: [{readKey: []}]
+      parameters:
+        - {$ref: "#/components/parameters/app"}
+        - {$ref: "#/components/parameters/since"}
+        - name: status
+          in: query
+          schema: {$ref: "data-model.schema.json#/$defs/proposal/properties/status"}
+        - name: kind
+          in: query
+          schema: {$ref: "data-model.schema.json#/$defs/proposal/properties/kind"}
+        - {$ref: "#/components/parameters/limit"}
+        - {$ref: "#/components/parameters/offset"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: array, items: {$ref: "data-model.schema.json#/$defs/proposal"}}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Invalid"}
+    post:
+      tags: [proposals]
+      operationId: upsertProposal
+      summary: Create a proposal, or update it if one with the same dedupe key exists
+      description: |
+        An unknown enum value (`kind`, `severity`, `source`) answers 400; a wrong type, a value over its length limit or a
+        missing required field answers 422. Defaults: `source` human, `severity` medium, `issue_title` = `title`.
+
+        Upsert by `(app, dedupe_key)`.
+        New: 201. Existing with status `new` or `accepted`: fields are refreshed, `seen_count` goes up by one, 200.
+        Existing with status `issued`, `dismissed` or `duplicate`: only `seen_count` (+1), `run_id` and `updated` change, 200.
+      security: [{adminKey: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/ProposalIn"}}}}
+      responses:
+        "201": {description: Created, content: {application/json: {schema: {$ref: "data-model.schema.json#/$defs/proposal"}}}}
+        "200": {description: Already existed, content: {application/json: {schema: {$ref: "data-model.schema.json#/$defs/proposal"}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "415": {$ref: "#/components/responses/NotJson"}
+        "422": {$ref: "#/components/responses/Invalid"}
+  /proposals/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [proposals]
+      operationId: getProposal
+      summary: One proposal with its evidence
+      security: [{readKey: []}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ProposalDetail"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [proposals]
+      operationId: patchProposal
+      summary: Change a proposal
+      description: |
+        Setting `status` to `issued` together with `external_ref` also sets every evidence group
+        and feedback item to `issued` with the same `external_ref`.
+      security: [{adminKey: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/ProposalPatch"}}}}
+      responses:
+        "200": {description: The updated proposal, content: {application/json: {schema: {$ref: "data-model.schema.json#/$defs/proposal"}}}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "415": {$ref: "#/components/responses/NotJson"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Invalid"}
+  /admin:
+    get:
+      tags: [console]
+      operationId: redirectConsole
+      summary: Redirects to /admin/
+      security: []
+      responses:
+        "3XX": {description: Redirect to the trailing-slash URL, headers: {Location: {schema: {type: string}}}}
+        "404": {description: "Console not served (the host's own 404)"}
+  /admin/:
+    get:
+      tags: [console]
+      operationId: getConsole
+      summary: The static admin console (only when served)
+      description: "`telltale serve` serves it; an app that installs telltale serves it only with TELLTALE_CONSOLE=true (Node `console: true`). No key needed for the page itself. API calls made by the console still need a key."
+      security: []
+      responses:
+        "200": {description: The console page, content: {text/html: {schema: {type: string}}}}
+        "404": {description: "Console not served (the host's own 404)"}
+components:
+  securitySchemes:
+    readKey:
+      type: http
+      scheme: bearer
+      description: "Read key (at least 16 characters). May call GET endpoints only; a write answers 403."
+    adminKey:
+      type: http
+      scheme: bearer
+      description: "Admin key (at least 16 characters). May call every endpoint, including writes."
+  parameters:
+    app:
+      name: app
+      in: query
+      description: App slug. Needed only when the store holds more than one app (400 if ambiguous).
+      schema: {type: string, maxLength: 64}
+    since:
+      name: since
+      in: query
+      description: "Start of window, ISO-8601. Default is now minus 7 days for /summary, /groups and /feedback; /queue and /proposals apply it only when passed."
+      schema: {type: string, format: date-time}
+    limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 500, default: 50}
+    offset:
+      name: offset
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+  responses:
+    BadRequest: {description: "Bad request, for example `app` is needed because the store holds several.", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Forbidden: {description: "The read key was used on a write, or a write signed in through the app came from another origin.", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    NotFound: {description: "No such record. Also the no-access answer: a caller without valid credentials, or from an address past the refused-call limit, gets the host's own answer for a path it does not have (usually 404; 405 on a host whose catch-all route takes only GET), whose body need not be an Error.", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    NotJson: {description: "The write did not send `Content-Type: application/json`.", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Invalid: {description: Invalid parameter or body., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  schemas:
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail: {description: "A short message. FastAPI validation errors may use a list.", oneOf: [{type: string}, {type: array}]}
+    Whoami:
+      type: object
+      required: [access, via]
+      properties:
+        access: {type: string, enum: [admin, read]}
+        via: {type: string, enum: [key, app, issuer]}
+    Meta:
+      type: object
+      required: [api_version, schema_version, telltale_version, apps, console]
+      properties:
+        api_version: {type: string, const: "3"}
+        schema_version: {type: integer, const: 5}
+        telltale_version: {type: string}
+        apps:
+          type: array
+          items:
+            type: object
+            required: [app, repo, repo_private, private_data, env, oldest_hour]
+            properties:
+              app: {type: string}
+              repo: {type: [string, "null"], description: "owner/name of the GitHub repo"}
+              repo_private: {type: boolean}
+              private_data: {type: boolean}
+              env: {type: [string, "null"]}
+              oldest_hour:
+                description: "The start of the app's oldest hour row (the earliest `since` /usage can fill); null when there is none."
+                oneOf: [{$ref: "data-model.schema.json#/$defs/timestamp"}, {type: "null"}]
+        console: {type: boolean, description: "True when the server serves the console at /admin/."}
+    Health:
+      type: object
+      required: [ok, store, buffered, dropped]
+      properties:
+        ok: {type: boolean}
+        store: {type: string}
+        buffered: {type: integer, minimum: 0}
+        dropped: {type: integer, minimum: 0}
+        suppressed: {type: integer, minimum: 0, description: "Events this process did not store because of a volume cap (SPEC 3.1): per fingerprint a minute, per caller a day, or per kind a day."}
+    Summary:
+      type: object
+      required: [app, since, until, events_since, requests, errors_by_kind, by_client_type, top_groups, feedback, dropped_records, proposals]
+      properties:
+        app: {type: [string, "null"]}
+        since: {$ref: "data-model.schema.json#/$defs/timestamp"}
+        until: {$ref: "data-model.schema.json#/$defs/timestamp"}
+        events_since:
+          $ref: "data-model.schema.json#/$defs/timestamp"
+          description: "Where the error counts start: the later of `since` and the event retention cutoff."
+        requests: {type: integer, minimum: 0, description: "From the hour table, over the window rounded out to whole hours."}
+        errors_by_kind: {type: object, additionalProperties: {type: integer}}
+        by_client_type:
+          type: object
+          additionalProperties:
+            type: object
+            required: [requests, errors]
+            properties: {requests: {type: integer}, errors: {type: integer}}
+        top_groups: {type: array, maxItems: 10, items: {$ref: "data-model.schema.json#/$defs/group"}}
+        feedback:
+          type: object
+          required: [new, total]
+          properties: {new: {type: integer}, total: {type: integer}}
+        dropped_records: {type: integer}
+        proposals:
+          type: object
+          required: [new, total]
+          properties: {new: {type: integer}, total: {type: integer}}
+    Usage:
+      type: object
+      required: [app, since, until, bucket, by, tz, background, keys, buckets]
+      properties:
+        app: {type: [string, "null"]}
+        since: {$ref: "data-model.schema.json#/$defs/timestamp"}
+        until: {$ref: "data-model.schema.json#/$defs/timestamp"}
+        bucket: {enum: [hour, day]}
+        by: {enum: [surface, client_type, route]}
+        tz: {type: string}
+        background: {enum: [exclude, include]}
+        keys: {type: array, items: {type: string}, description: "Every key with requests in the window, most requests first; `other` last."}
+        buckets:
+          type: array
+          items:
+            type: object
+            required: [start, requests, errors, avg_ms, max_ms, by]
+            properties:
+              start: {type: string, description: "`YYYY-MM-DD` (local date in `tz`) for day buckets; the UTC start of the hour for hour buckets."}
+              requests: {type: integer, minimum: 0}
+              errors: {type: integer, minimum: 0}
+              avg_ms: {type: [integer, "null"], minimum: 0}
+              max_ms: {type: [integer, "null"], minimum: 0}
+              by:
+                type: object
+                description: "Only the keys with requests in this bucket."
+                additionalProperties:
+                  type: object
+                  required: [requests, errors]
+                  properties: {requests: {type: integer, minimum: 0}, errors: {type: integer, minimum: 0}}
+    QueueItem:
+      type: object
+      required: [type, id, app, title, status, ts]
+      properties:
+        type: {enum: [proposal, group, feedback]}
+        id: {type: string, description: "Proposal or feedback id, or group fingerprint."}
+        app: {type: string}
+        title: {type: string}
+        status: {type: string}
+        severity: {enum: [high, medium, low], description: "Proposals only."}
+        count: {type: integer, description: "Groups only."}
+        ts: {$ref: "data-model.schema.json#/$defs/timestamp"}
+    GroupPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        status: {$ref: "data-model.schema.json#/$defs/group/properties/status"}
+        external_ref: {type: [string, "null"], maxLength: 500}
+        note: {type: [string, "null"], maxLength: 1000}
+    FeedbackPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        status: {$ref: "data-model.schema.json#/$defs/feedback/properties/status"}
+        external_ref: {type: [string, "null"], maxLength: 500}
+        note: {type: [string, "null"], maxLength: 1000, description: "Internal: never shown to the sender."}
+        reply: {type: [string, "null"], maxLength: 1000, description: "A maintainer's answer, meant for the sender."}
+    ProposalPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        status: {$ref: "data-model.schema.json#/$defs/proposal/properties/status"}
+        external_ref: {type: [string, "null"], maxLength: 500}
+        note: {type: [string, "null"], maxLength: 1000}
+        issue_title: {type: string, maxLength: 200}
+        issue_body: {type: string, maxLength: 8000}
+    ProposalIn:
+      type: object
+      required: [dedupe_key, title, kind]
+      additionalProperties: false
+      properties:
+        app: {type: string, maxLength: 64, description: "Needed only when the store holds more than one app."}
+        source: {enum: [reviewer, human], default: human}
+        dedupe_key: {$ref: "data-model.schema.json#/$defs/proposal/properties/dedupe_key"}
+        title: {$ref: "data-model.schema.json#/$defs/proposal/properties/title"}
+        kind: {$ref: "data-model.schema.json#/$defs/proposal/properties/kind"}
+        severity: {enum: [high, medium, low], default: medium}
+        summary: {type: string, maxLength: 4000, default: ""}
+        suggested_fix: {type: string, maxLength: 4000, default: ""}
+        evidence: {$ref: "data-model.schema.json#/$defs/proposal/properties/evidence"}
+        issue_title: {type: string, maxLength: 200, description: "Defaults to title."}
+        issue_body: {type: string, maxLength: 8000, default: ""}
+        public_safe: {type: boolean, default: false}
+        gate_reasons: {type: array, items: {type: string}, default: []}
+        note: {type: [string, "null"], maxLength: 1000}
+        run_id: {type: [string, "null"], maxLength: 100}
+    ProposalDetail:
+      description: A proposal plus the groups and feedback named in its evidence.
+      allOf:
+        - {$ref: "data-model.schema.json#/$defs/proposal"}
+        - type: object
+          required: [groups, feedback]
+          properties:
+            groups: {type: array, items: {$ref: "data-model.schema.json#/$defs/group"}}
+            feedback: {type: array, items: {$ref: "data-model.schema.json#/$defs/feedback"}}

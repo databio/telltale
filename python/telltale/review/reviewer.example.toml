@@ -1,0 +1,37 @@
+# Copy to ~/.config/telltale/reviewer.toml
+model = "sonnet"
+lookback_days = 7
+internal_hosts = ["db01", "buildbox"]   # host names never allowed in issue text for public repos
+key_prefixes = ["myk_"]                 # your apps' own API key prefixes; never allowed in issue text
+
+# One source per app: its telltale API, a read key, and an admin key (the admin key is only
+# used to add proposals to that app's queue). Keys are read from the named env vars.
+# console_url defaults to {base_url}/admin/.
+
+[[sources]]
+app = "myapp"
+base_url = "https://myapp.example.org/api/v1/_telltale"
+read_key_env = "MYAPP_TELLTALE_READ_KEY"
+admin_key_env = "MYAPP_TELLTALE_ADMIN_KEY"
+
+[[sources]]
+app = "privapp"
+base_url = "https://privapp.example.org/api/v1/_telltale"
+read_key_env = "PRIVAPP_TELLTALE_READ_KEY"
+admin_key_env = "PRIVAPP_TELLTALE_ADMIN_KEY"
+
+# App facts. Repo visibility and private data normally come from each app's GET /meta
+# (repo_private, private_data); the values below override it. An app that says nothing is
+# treated as the strictest case: public repo, private data.
+
+[apps.myapp]
+repo = "example-org/myapp"
+repo_private = false
+private_data = false
+public_hosts = ["myapp.example.org"]
+repo_map = "FastAPI backend in myapp/, React UI in web/, MCP server in myapp/mcp."
+
+[apps.privapp]
+repo = "example-org/privapp"
+repo_private = true
+private_data = true

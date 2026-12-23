@@ -1,0 +1,17 @@
+[
+  {"path": "/robots.txt", "probe": true},
+  {"path": "/favicon.ico", "probe": true},
+  {"path": "/Apple-Touch-Icon-120x120.png", "probe": true},
+  {"path": "/wp-login.php", "probe": true},
+  {"path": "/WP-Content/plugins/x.js", "probe": true},
+  {"path": "/.env", "probe": true},
+  {"path": "/phpmyadmin/index.php", "probe": true},
+  {"path": "/cgi-bin/luci", "probe": true},
+  {"path": "/default.aspx", "probe": true},
+  {"path": "/.well-known/oauth-authorization-server", "probe": false},
+  {"path": "/mcp", "probe": false},
+  {"path": "/sse", "probe": false},
+  {"path": "/robots.txt.bak", "probe": false},
+  {"path": "/my-wp-notes", "probe": false},
+  {"path": "/phpmyadminx", "probe": false}
+]

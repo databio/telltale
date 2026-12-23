@@ -1,0 +1,845 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/databio/telltale/spec/data-model.schema.json",
+  "title": "telltale data model",
+  "description": "Records stored by telltale. Schema version 5.",
+  "version": 5,
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "description": "UTC ISO-8601 with a trailing Z.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "uuid": {
+      "type": "string",
+      "description": "UUID4 string.",
+      "pattern": "^[0-9a-fA-F-]{36}$"
+    },
+    "client": {
+      "type": "object",
+      "description": "Who made the request. See SPEC section 4.",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "own_client",
+            "agent",
+            "crawler",
+            "script",
+            "unknown"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 50
+        }
+      },
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "description": "One notable occurrence.",
+      "required": [
+        "id",
+        "app",
+        "env",
+        "ts",
+        "kind",
+        "code",
+        "surface",
+        "client",
+        "authenticated",
+        "detail",
+        "fingerprint"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "app": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "env": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "prod, staging, dev, local"
+        },
+        "ts": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "server_error",
+            "request_error",
+            "dead_end",
+            "client_error",
+            "slow_request",
+            "upstream_error"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "surface": {
+          "type": "string",
+          "enum": [
+            "ui",
+            "api",
+            "mcp",
+            "cli"
+          ]
+        },
+        "method": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        },
+        "route": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255,
+          "description": "Route pattern only, never a raw path."
+        },
+        "status": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "duration_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "client": {
+          "$ref": "#/$defs/client"
+        },
+        "actor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16,
+          "description": "Pseudonymous hash that rotates daily."
+        },
+        "authenticated": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "detail": {
+          "type": "object",
+          "description": "Scrubbed, allowlisted small object (at most 2 KB serialized). Keys any app may send: exception_type, top_frame, query_len, result_count, param_names, field_names, prefix, before_route, tool, inbound, upstream_calls, upstream_ms, slowest_upstream (SPEC 5.3)."
+        },
+        "entity_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "entity_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "release": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "request_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "session": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "fingerprint": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 16
+        }
+      },
+      "additionalProperties": false
+    },
+    "rollup": {
+      "type": "object",
+      "description": "Per-minute traffic counts. The key is (app, minute, method, route, status_class, surface, client_type); writes add to the counts.",
+      "required": [
+        "app",
+        "minute",
+        "method",
+        "route",
+        "status_class",
+        "surface",
+        "client_type",
+        "count",
+        "error_count",
+        "total_ms",
+        "max_ms"
+      ],
+      "properties": {
+        "app": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "minute": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "method": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Empty string when unknown."
+        },
+        "route": {
+          "type": "string",
+          "maxLength": 255,
+          "description": "Empty string when unknown."
+        },
+        "status_class": {
+          "type": "string",
+          "enum": [
+            "2xx",
+            "3xx",
+            "4xx",
+            "5xx"
+          ]
+        },
+        "surface": {
+          "type": "string",
+          "enum": [
+            "ui",
+            "api",
+            "mcp",
+            "cli"
+          ]
+        },
+        "client_type": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "rollup_hour": {
+      "type": "object",
+      "description": "Per-hour traffic counts, kept after the minute rows are pruned (TELLTALE_ARCHIVE_DAYS; 0 keeps them forever). The same columns as rollup with `hour` (the UTC start of the hour) for `minute`. Every rollup write adds the same counts to its hour.",
+      "required": [
+        "app",
+        "hour",
+        "method",
+        "route",
+        "status_class",
+        "surface",
+        "client_type",
+        "count",
+        "error_count",
+        "total_ms",
+        "max_ms"
+      ],
+      "properties": {
+        "app": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "hour": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "method": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Empty string when unknown."
+        },
+        "route": {
+          "type": "string",
+          "maxLength": 255,
+          "description": "Empty string when unknown."
+        },
+        "status_class": {
+          "type": "string",
+          "enum": [
+            "2xx",
+            "3xx",
+            "4xx",
+            "5xx"
+          ]
+        },
+        "surface": {
+          "type": "string",
+          "enum": [
+            "ui",
+            "api",
+            "mcp",
+            "cli"
+          ]
+        },
+        "client_type": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "group": {
+      "type": "object",
+      "description": "A problem: all events with the same fingerprint.",
+      "required": [
+        "fingerprint",
+        "app",
+        "kind",
+        "code",
+        "first_seen",
+        "last_seen",
+        "count",
+        "client_types",
+        "surfaces",
+        "samples",
+        "status"
+      ],
+      "properties": {
+        "fingerprint": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 16
+        },
+        "app": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "server_error",
+            "request_error",
+            "dead_end",
+            "client_error",
+            "slow_request",
+            "upstream_error"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "method": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        },
+        "route": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "first_seen": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "last_seen": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "client_types": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "surfaces": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "samples": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/event"
+              }
+            ]
+          },
+          "description": "Up to 5 most recent event ids; the single-group endpoint returns full events."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "new",
+            "proposed",
+            "issued",
+            "resolved",
+            "ignored"
+          ]
+        },
+        "external_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "window_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "List endpoint only: events in the requested window."
+        },
+        "error_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "List endpoint only: window_count / rollup requests for the route, null if unknown."
+        },
+        "entities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "Resolved host entity.",
+            "required": [
+              "type",
+              "id"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "Single-group endpoint only, when the host gave a resolver."
+        }
+      },
+      "additionalProperties": false
+    },
+    "feedback": {
+      "type": "object",
+      "description": "A direct message from a user. This is the API shape: stored records also hold `contact` (max 255), which is returned only to an admin who is a person, and `sender_key` (16 hex characters, signed-in senders only), which is never returned. The text as typed is never stored.",
+      "required": [
+        "id",
+        "app",
+        "env",
+        "ts",
+        "text_scrubbed",
+        "surface",
+        "client",
+        "authenticated",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "app": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "env": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "ts": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "text_scrubbed": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Text after scrubbing (at most 4000 characters are read). The text as typed is never stored."
+        },
+        "category": {
+          "enum": [
+            "bug",
+            "idea",
+            "question",
+            "other",
+            null
+          ]
+        },
+        "surface": {
+          "type": "string",
+          "enum": [
+            "ui",
+            "api",
+            "mcp",
+            "cli"
+          ]
+        },
+        "page": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "client": {
+          "$ref": "#/$defs/client"
+        },
+        "actor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        },
+        "authenticated": {
+          "type": "boolean"
+        },
+        "last_error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        },
+        "release": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "entity_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "entity_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "new",
+            "triaged",
+            "proposed",
+            "issued",
+            "resolved",
+            "dismissed"
+          ]
+        },
+        "external_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000,
+          "description": "The maintainers' internal note. Never shown to the sender."
+        },
+        "reply": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000,
+          "description": "A maintainer's answer meant for the sender, who may see it (SPEC 3.1, sender_notes)."
+        },
+        "updated": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the note was last changed by a PATCH; null until one."
+        }
+      },
+      "additionalProperties": false
+    },
+    "proposal": {
+      "type": "object",
+      "description": "An item in the review queue, drafted by the reviewer or a human.",
+      "required": [
+        "id",
+        "app",
+        "created",
+        "updated",
+        "source",
+        "dedupe_key",
+        "title",
+        "kind",
+        "severity",
+        "summary",
+        "suggested_fix",
+        "evidence",
+        "issue_title",
+        "issue_body",
+        "public_safe",
+        "gate_reasons",
+        "status",
+        "seen_count"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "app": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "created": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updated": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "reviewer",
+            "human"
+          ]
+        },
+        "dedupe_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Unique per app. Reviewer: sha1 of app + sorted evidence fingerprints + feedback ids."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "bug",
+            "ux",
+            "docs",
+            "agent_experience",
+            "idea",
+            "ops"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Internal explanation; may mention internals."
+        },
+        "suggested_fix": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "evidence": {
+          "type": "object",
+          "description": "What the proposal is based on.",
+          "required": [
+            "fingerprints",
+            "feedback_ids"
+          ],
+          "properties": {
+            "fingerprints": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "feedback_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "issue_title": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Draft GitHub issue title."
+        },
+        "issue_body": {
+          "type": "string",
+          "maxLength": 8000,
+          "description": "Draft GitHub issue body."
+        },
+        "public_safe": {
+          "type": "boolean",
+          "description": "Result of the reviewer gate for the app's repo visibility."
+        },
+        "gate_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Why not safe; empty when safe."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "new",
+            "accepted",
+            "issued",
+            "dismissed",
+            "duplicate"
+          ]
+        },
+        "external_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500,
+          "description": "GitHub issue URL once issued."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "seen_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many reviewer runs proposed it."
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        }
+      },
+      "additionalProperties": true
+    },
+    "meta": {
+      "type": "object",
+      "description": "Row in the meta table: key 'version', value 5.",
+      "required": [
+        "version"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 5
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,1 @@
+../js/telltale-client.js

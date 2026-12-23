@@ -1,0 +1,23 @@
+{
+  "name": "telltale-node",
+  "version": "0.1.0",
+  "private": true,
+  "description": "telltale for Node/Express. Copy ./telltale into your app (scripts/vendor.sh node <dest>).",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "test:integration": "node --test --test-concurrency=1 test/integration/*.test.js"
+  },
+  "dependencies": {
+    "mysql2": "^3.11.0"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1",
+    "express": "^4.21.0",
+    "yaml": "^2.9.1"
+  },
+  "license": "BSD-2-Clause",
+  "repository": "github:databio/telltale"
+}
