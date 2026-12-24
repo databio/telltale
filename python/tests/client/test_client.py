@@ -27,6 +27,7 @@ def test_every_method(pair):
     c.summary()
     c.queue()
     c.groups.list()
+    c.events()
     c.groups.get("a")
     c.feedback.list()
     c.feedback.get("f")
@@ -42,6 +43,7 @@ def test_every_method(pair):
         ("GET", "/summary"),
         ("GET", "/queue"),
         ("GET", "/groups"),
+        ("GET", "/events"),
         ("GET", "/groups/a"),
         ("GET", "/feedback"),
         ("GET", "/feedback/f"),

@@ -71,12 +71,33 @@ telltale summary [--since ISO]
 telltale queue [--status open]
 telltale groups [--status new] [--kind server_error]
 telltale group FINGERPRINT
+telltale events [--kind slow_request] [--since ISO] [--until ISO] [--by client|address|route]
 telltale feedback [--status new]
 telltale proposals [--status new] [--kind bug]
 telltale proposal ID
 ```
 
 The list commands also take `--since ISO`, `--limit N` and `--offset N`. Every read command takes `--json` to print the raw answer.
+
+### Who sent the slow requests
+
+`telltale events` lists stored events, newest first, with the time, route, client, address and the names of the query parameters. With `--by` it adds them up instead, one line per client, address or route, most seconds first.
+
+```bash
+# who made the slow requests between 15:20 and 15:50 (leave out --by to see each request)
+telltale events --kind slow_request --since 2026-12-24T15:20Z --until 2026-12-24T15:50Z --by address
+
+# the 10 clients that took the most time today
+telltale events --kind slow_request --since $(date -u +%F) --by client --limit 10
+```
+
+- Times are UTC, and an event's time is when its request ended.
+- `address` is the caller's hash: of the network address, or of the user id for someone signed in. It changes every day at 00:00 UTC, so a caller seen on two days has two. Use `--by client` when a crawler keeps changing its address, and `--by address` for one busy caller.
+- `seconds` and `longest` count slow requests only, or the kind you name with `--kind`. A request that was both slow and failed is two events, and this way its time counts once.
+- With `--by`, `--limit` cuts the lines printed, not the events added up. Requests to the MCP path are left out unless they are tool calls, as in [usage](api.md#usage-over-time).
+- A note below the table says when events are missing because of the [volume caps](api.md#volume-caps) or because the database did not take them. The counts come from the app's running process, so they start at zero after a restart, and `telltale serve` always says zero.
+
+The app needs the Python package, version 0.2.0 or newer. The Node package does not list events.
 
 Acting, which needs the admin key:
 
@@ -131,6 +152,7 @@ c.proposals.patch(proposal["id"], status="accepted")
 | `c.health(app=None)` | |
 | `c.summary(app=None, since=None)` | |
 | `c.usage(app=None, ...)` | `since`, `until`, `bucket`, `by`, `tz`, `background` |
+| `c.events(app=None, ...)` | `since`, `until`, `kind`, `limit`, `offset` |
 | `c.queue(status="open", app=None, since=None, limit=None, offset=None)` | |
 | `c.groups.list(...)` | `app`, `since`, `status`, `kind`, `limit`, `offset` |
 | `c.groups.get(fingerprint, app=None)` | |

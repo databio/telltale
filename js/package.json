@@ -1,6 +1,6 @@
 {
   "name": "telltale-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "telltale client core for any JavaScript platform. Zero runtime dependencies; copy it into src/vendor/telltale/ with scripts/vendor.sh js <dest>.",

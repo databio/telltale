@@ -1,6 +1,6 @@
 {
   "name": "telltale-console",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "The telltale admin console. Its tests only: the console itself has no build step and no dependencies.",

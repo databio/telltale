@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from .client import ApiError, Client, github_issue_url
+from .records import now_iso
 
 Remotes = dict[str, dict[str, str]]
+PAGE = 500  # the most records the API returns in one answer
 
 
 class UsageError(Exception):
@@ -173,6 +175,136 @@ def r_proposal(d: dict[str, Any]) -> str:
     return out
 
 
+# ---- events: one by one, or added up ----
+def client_label(e: dict[str, Any]) -> str:
+    """Name an event's client as `type name/version`, without the parts that are not known."""
+    c = e.get("client") or {}
+    kind, name, version = c.get("type") or "unknown", c.get("name"), c.get("version")
+    out = f"{kind} {name}" if name and name != kind else kind
+    return f"{out}/{version}" if version else out
+
+
+def address_label(e: dict[str, Any]) -> str:
+    """Name an event's caller by its `actor` hash; `-` for an event made outside a request."""
+    return e.get("actor") or "-"
+
+
+def route_label(e: dict[str, Any]) -> str:
+    """Name an event's route as `METHOD route`."""
+    return " ".join(x for x in (e.get("method"), e.get("route")) if x) or "-"
+
+
+LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
+    "client": client_label,
+    "address": address_label,
+    "route": route_label,
+}
+
+
+def totals(
+    events: Iterable[dict[str, Any]], by: str, kind: str | None = None
+) -> list[dict[str, Any]]:
+    """Add events up by client, address or route.
+
+    One request can be several events: slow and failed, or an MCP tool call inside a POST to the MCP path. So
+    that no time counts twice, `seconds` and `longest` cover the slow requests only, or the events of `kind`
+    when that is what `events` holds, and events on surface `mcp` that are not tool calls are left out, as
+    /usage does.
+
+    Args:
+        events: Events as the API returns them.
+        by: What to add up by, a key of LABELS.
+        kind: The one kind `events` was filtered to, when it was.
+
+    Returns:
+        One row per key, most seconds first: the key, events, addresses, seconds, longest, first, last, and
+        the busiest client and route (most seconds, then most events), leaving out what the key itself says.
+    """
+    groups: dict[str, list[tuple[dict[str, Any], int]]] = {}
+    for e in events:
+        if e.get("surface") == "mcp" and e.get("method") != "TOOL":
+            continue
+        ms = (e.get("duration_ms") or 0) if e["kind"] == (kind or "slow_request") else 0
+        groups.setdefault(LABELS[by](e), []).append((e, ms))
+
+    def busiest(group: list[tuple[dict[str, Any], int]], label: Callable[..., str]) -> str:
+        spent: dict[str, tuple[int, int]] = {}
+        for e, ms in group:
+            t, n = spent.get(label(e), (0, 0))
+            spent[label(e)] = (t + ms, n + 1)
+        return max(spent, key=lambda k: spent[k])
+
+    rows = []
+    for key, group in groups.items():
+        times, stamps = [ms for _, ms in group], [e["ts"] for e, _ in group]
+        row = {
+            by: key,
+            "events": len(group),
+            "addresses": len({address_label(e) for e, _ in group}),
+            "seconds": round(sum(times) / 1000, 1),
+            "longest": round(max(times) / 1000, 1),
+            "first": min(stamps),
+            "last": max(stamps),
+            "busiest_client": busiest(group, client_label),
+            "busiest_route": busiest(group, route_label),
+        }
+        row.pop("addresses" if by == "address" else f"busiest_{by}")
+        rows.append(row)
+    return sorted(rows, key=lambda r: (-r["seconds"], -r["events"], r[by]))
+
+
+def gaps(health: dict[str, Any]) -> list[str]:
+    """Say which events are missing, so a missing row does not look like a quiet client."""
+    out = []
+    if n := health.get("suppressed"):
+        out.append(f"{n} events were not stored since the app's last restart (volume caps).")
+    if n := health.get("dropped"):
+        out.append(
+            f"{n} records were lost since the app's last restart (the database did not take them)."
+        )
+    return out + ["The web server's log has every request."] if out else out
+
+
+def cmd_events(args: argparse.Namespace, c: Client) -> None:
+    """Run `telltale events`: list the events of a time window, or add them up with --by."""
+    window = dict(app=args.app, since=args.since, until=args.until, kind=args.kind)
+    notes = []
+    if args.by:
+        window["until"] = args.until or now_iso()  # the same window for every page
+        # by id: a row written late pushes others onto the next page, and they would count twice
+        events: dict[str, dict[str, Any]] = {}
+        for offset in range(0, sys.maxsize, PAGE):
+            page = c.events(limit=PAGE, offset=offset, **window)
+            events |= {e["id"]: e for e in page}
+            if len(page) < PAGE:
+                break
+        start = args.offset or 0
+        rows = totals(events.values(), args.by, args.kind)
+        data = rows[start : start + args.limit if args.limit else None]
+        cols = list(data[0]) if data else [args.by, "events", "seconds"]
+        shown = data
+    else:
+        limit = args.limit or 50
+        data = c.events(limit=limit, offset=args.offset, **window)
+        cols = "ts kind code status duration_ms route client address params".split()
+        shown = [
+            {
+                **e,
+                "route": route_label(e),
+                "client": client_label(e),
+                "address": address_label(e),
+                "params": ",".join((e.get("detail") or {}).get("param_names") or []),
+            }
+            for e in data
+        ]
+        if len(data) == limit:
+            notes.append(f"{limit} events are shown and there may be more: --limit, --offset.")
+    show(args, data, lambda _: table(shown, cols))
+    notes += gaps(c.health(app=args.app))
+    if notes:  # with --json, not on stdout: that is one JSON document
+        print("\n" + " ".join(notes), file=sys.stderr if args.json else sys.stdout)
+
+
 def cmd_remote(args: argparse.Namespace) -> None:
     """Run `telltale remote add|list|remove`.
 
@@ -238,6 +370,8 @@ def listing(args: argparse.Namespace, c: Client) -> None:
                 ],
             ),
         )
+    elif cmd == "events":
+        cmd_events(args, c)
     elif cmd == "group":
         show(args, c.groups.get(args.id, **p), fields)
     elif cmd == "feedback":
@@ -353,6 +487,14 @@ def build_parser() -> argparse.ArgumentParser:
     g = add("groups", reads, window)
     g.add_argument("--status")
     g.add_argument("--kind")
+    e = add("events", reads, window, help="list stored events by time, or add them up with --by")
+    e.add_argument("--kind", help="one kind, such as slow_request or server_error")
+    e.add_argument("--until", help="ISO time (default: now)")
+    e.add_argument(
+        "--by",
+        choices=list(LABELS),
+        help="one line per client, address or route, most seconds first",
+    )
     f = add("feedback", reads, window)
     f.add_argument("--status")
     p = add("proposals", reads, window)
@@ -382,6 +524,7 @@ READ: set[str] = {
     "summary",
     "queue",
     "groups",
+    "events",
     "group",
     "feedback",
     "proposals",
@@ -398,6 +541,8 @@ DEFAULTS: dict[str, Any] = dict(
     offset=None,
     status=None,
     kind=None,
+    until=None,
+    by=None,
 )
 
 
@@ -450,6 +595,11 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 "telltale: a wrong or missing key, or a wrong URL, also gets 404", file=sys.stderr
             )
+            if args.cmd == "events":
+                print(
+                    "telltale: `events` also needs the Python telltale 0.2.0 or newer in the app",
+                    file=sys.stderr,
+                )
         return 1
     return 0
 

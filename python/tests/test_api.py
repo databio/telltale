@@ -123,6 +123,7 @@ EVERY_ROUTE = [
     ("GET", "/summary"),
     ("GET", "/queue"),
     ("GET", "/groups"),
+    ("GET", "/events"),
     ("GET", "/groups/" + "a" * 16),
     ("GET", "/feedback"),
     ("GET", "/feedback/fb1"),
@@ -198,6 +199,7 @@ def test_an_apps_own_api_serves_no_other_app(store):
     assert c.get("/groups?app=a", headers=RK).status_code == 200
     for path in (
         "/groups",
+        "/events",
         "/feedback",
         "/proposals",
         "/queue",
@@ -210,6 +212,33 @@ def test_an_apps_own_api_serves_no_other_app(store):
     assert c.post("/proposals?app=b", headers=AK, json=P).status_code == 404
     assert c.get("/feedback/fb2", headers=RK).status_code == 404
     assert [a["app"] for a in c.get("/meta", headers=RK).json()["apps"]] == ["a"]
+
+
+def test_events_are_listed_by_time_and_kind(small_app):
+    tt, c = small_app(read_key=READ_KEY)
+    tt.store.write_events(
+        [
+            make_event(i, app="testapp", ts=f"2026-12-24T15:{minute}:00Z", kind=kind)
+            for i, (minute, kind) in enumerate(
+                [("10", "slow_request"), ("20", "server_error"), ("30", "slow_request")]
+            )
+        ]
+    )
+
+    def ids(**params):
+        r = c.get(f"{API}/events", headers=RK, params=params)
+        return [e["id"] for e in r.json()] if r.status_code == 200 else r.status_code
+
+    day = "2026-12-24"
+    assert ids(since=day) == ["e2", "e1", "e0"]
+    assert ids(since=day, limit=1, offset=1) == ["e1"]
+    assert ids(since=day, kind="slow_request") == ["e2", "e0"]
+    assert ids(since=f"{day}T15:20Z", until=f"{day}T15:30Z") == ["e2", "e1"]  # both ends count
+    assert ids(since=f"{day}T10:21-05:00", until=f"{day}T10:31-05:00") == ["e2"]
+    assert ids(since=day, until="2026-12-23") == 400
+    assert ids(since=day, until="noon") == 422
+    assert ids(since=day, kind="nope") == 400
+    assert_looks_unknown(c, c.get(f"{API}/events"))
 
 
 def test_feedback_patch_takes_a_reply_and_stamps_updated(store):

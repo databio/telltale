@@ -13,7 +13,7 @@ const images = require('./images.js') // images.js
 const { KINDS, GROUP_STATUS, FEEDBACK_STATUS, PROPOSAL_STATUS, PROPOSAL_KINDS, USAGE_BY, Group, Feedback, Proposal, floorHour, ceilHour, localDate } = require('./records.js')
 
 const API_VERSION = '3'
-const TELLTALE_VERSION = '0.1.0' // written here because apps copy this folder without its package.json (scripts/bump-version.sh)
+const TELLTALE_VERSION = '0.2.0' // written here because apps copy this folder without its package.json (scripts/bump-version.sh)
 const BODY_LIMIT = 256 * 1024
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json' }
 // Console files: no sniffing, no inline or third-party script, no framing by another site.

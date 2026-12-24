@@ -81,6 +81,9 @@ def test_end_to_end(server):
     code, out, _ = cli("meta", "--json")
     assert code == 0 and json.loads(out)["api_version"] == "3"
     assert cli("groups")[1].count(fp) == 1
+    events = json.loads(cli("events", "--json")[1])
+    added_up = json.loads(cli("events", "--by", "client", "--json")[1])
+    assert 0 < len(events) == sum(row["events"] for row in added_up)
     assert cli("feedback", "--json")[0] == 0
     assert cli("resolve", fp, key=READ)[0] == 1  # read key cannot write
     assert cli("resolve", fp)[0] == 0

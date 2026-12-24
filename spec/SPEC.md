@@ -153,7 +153,8 @@ tt.sender_notes(user_id, limit=50, offset=0)  # one signed-in sender's own notes
 - Volume: every write an outside caller can cause is capped, so no caller or group of callers can grow the database
   without bound, whether or not the host app limits anything itself. An event is stored only when all of these hold:
   - at most `TELLTALE_MAX_EVENTS_PER_FP_MIN` (default 60) events per fingerprint per minute;
-  - at most 500 events per caller (`actor`) per day, counted only for events made inside a request;
+  - at most `TELLTALE_MAX_EVENTS_PER_CALLER_DAY` (default 500) events per caller (`actor`) per day, counted only for
+    events made inside a request. The setting is Python only for now: the Node package always uses 500;
   - at most `TELLTALE_MAX_EVENTS_PER_DAY` (default 5,000) events of each kind per app per day, so a busy kind
     (say 4xx) cannot crowd out another (server errors). Events from signed-out callers (`authenticated`
     false) have their own budget of a fifth of that per kind (rounded down, at least 1), shared by every signed-out
@@ -169,7 +170,7 @@ tt.sender_notes(user_id, limit=50, offset=0)  # one signed-in sender's own notes
   that, a request is counted in one row per status class with route `<overflow>`, method `""`, surface `api` and
   client type `unknown`, so the totals stay exact. Feedback has its own caps (6).
   All these caps live in memory and are per process; "day" is the UTC day. An app run as N processes gets N times
-  each cap. The per-caller caps are fixed; the per-app ones are settings (Node: `maxEventsPerFpMin`,
+  each cap. The per-app caps are settings in both packages (Node: `maxEventsPerFpMin`,
   `maxEventsPerDay`, `maxRollupKeysPerMin`). The SQL store prunes events and rollups
   older than `TELLTALE_RETENTION_DAYS` (default 90) once a day from the
   flusher (this app's rows only). Hour rows (2) follow `TELLTALE_ARCHIVE_DAYS` (Node `archiveDays`) instead: `0`, the
@@ -244,9 +245,14 @@ The Node store is MySQL (via mysql2) with tables prefixed `telltale_`. Writes ar
 7. Generic libraries (`python-requests`, `python-httpx`, `aiohttp`, `curl`, `Wget`, `node-fetch`, `undici`, `axios/`,
    `Go-http-client`, `libcurl`, `httr`, `R (`) -> `script` (may be an agent; we cannot tell).
 8. `Mozilla/` with Origin or Referer matching an allowed origin -> `browser`; other `Mozilla/` -> `browser` with name `unknown-origin`.
-9. Otherwise `unknown`.
+9. Otherwise `unknown`. The name and version come from the first word of the User-Agent (`okhttp/4.9.1` -> `okhttp`,
+   `4.9.1`), so software on none of these lists can still be told apart. Any caller can write anything there, so the
+   name is kept only if it matches `[A-Za-z][A-Za-z0-9._+-]{0,63}` and the version only if it matches
+   `[A-Za-z0-9._+-]{1,64}`, and each only if `scrub` (5.2) leaves it as it is. Without a name to keep, or without a
+   User-Agent, the name is `unknown` and there is no version. The rest of the User-Agent is never stored.
 
-`client = {type, name, version}`; `name`/`version` parsed from the matched token when possible.
+`client = {type, name, version}`; `name`/`version` parsed from the matched token when possible. The name and version are
+part of no key: rollups and groups count by `type` only.
 Surface: `mcp` if the path is the app's MCP mount, `ui` if type is `browser`, `cli` if `own_client` is a CLI, else `api`.
 
 ### 4.1 Probes
@@ -323,7 +329,7 @@ never quotes or paraphrases user text for the app (see 8).
 - `POST {api_prefix}/_telltale/client` body `{events:[{code, message?, detail?, route?, ts?}], session?, release?}`;
   max 50 events per call, 60 events per minute per actor, 2000 calls per app per minute; body at most 32 KB (413).
   A call whose events do not fit the actor's allowance is refused whole (429).
-  Recorded as `client_error` with surface `ui`, under the stored-event caps of 3.1 (500 per caller, and
+  Recorded as `client_error` with surface `ui`, under the stored-event caps of 3.1 (500 per caller by default, and
   `TELLTALE_MAX_EVENTS_PER_DAY` per app per day, of which signed-out callers share a fifth; past them an accepted event
   is counted in `suppressed`, not stored).
   Client-supplied fields are constrained:
@@ -417,7 +423,7 @@ the store holds several apps (400 if ambiguous). `since` defaults to
 except the no-access answer, which is the host's own.
 
 **Endpoints.** `GET /meta`, `/health`, `/summary`, `/usage`, `/queue`, `/groups`, `/groups/{fingerprint}`, `/feedback`,
-`/feedback/{id}`, `/proposals`, `/proposals/{id}`; `PATCH` on groups, feedback and proposals; `POST /proposals`;
+`/feedback/{id}`, `/proposals`, `/proposals/{id}`, and optionally `/events`; `PATCH` on groups, feedback and proposals; `POST /proposals`;
 `GET /admin/` (the static console, when it is served; `/admin` redirects to it).
 
 **Request totals.** `/summary` counts requests (`requests`, `by_client_type`) from the hour table, over the window
@@ -440,6 +446,14 @@ rows: on surface `mcp`, every row whose method is not `TOOL` (MCP protocol traff
 calls are counted as `TOOL` rows), and rows whose `"METHOD route"` is in `TELLTALE_BACKGROUND_ROUTES` (comma-separated,
 for example `GET /api/v1/settings/read-only`; Node `backgroundRoutes`), such as a poll every open page makes. This is
 for reads only: writes store everything, and `/summary` counts everything.
+
+**Events by time (optional).** `GET /events` lists the stored events themselves, newest first, as `data-model.schema.json`
+describes them, so a reader can see who sent what in a given half hour. It takes `since` (default 7 days ago) and `until`
+(default now), both included, `kind`, `limit` and `offset`. An event's `ts` is when its request ended, so a request still
+running is not there yet. `since` after `until`, or an unknown `kind`, is 400; a time that is not ISO is 422. It lists
+only what was stored: events past a cap (3.1) are missing, and `/health` counts them as `suppressed`. Only the Python
+package implements it, and the conformance suite does not test it. An API without it answers as for any path it does not
+have, so the API version stays 3.
 
 **Feedback PATCH.** `PATCH /feedback/{id}` takes `status`, `external_ref`, `note` and `reply` (2). Every feedback
 `PATCH` that sets a field also sets `updated` to now.

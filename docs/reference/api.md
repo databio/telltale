@@ -19,6 +19,7 @@ The full contract is [spec/SPEC.md](https://github.com/databio/telltale/blob/mai
 | `GET /usage` | Requests over time, in hour or day buckets, split by surface, client type or route |
 | `GET /queue` | Open items that need a person |
 | `GET /groups`, `GET /groups/{fingerprint}` | Problem groups |
+| `GET /events` | The stored events of a time window, newest first (Python only) |
 | `GET /feedback`, `GET /feedback/{id}` | Feedback notes |
 | `GET /proposals`, `GET /proposals/{id}` | Proposed fixes |
 | `PATCH /groups/{fingerprint}`, `/feedback/{id}`, `/proposals/{id}` | Change status, note or issue link; a feedback item also takes a `reply` to its sender (admin) |
@@ -31,10 +32,16 @@ An API mounted in an app serves only that app: any other `?app=` is 404. Its rea
 
 ### Parameters
 
-- `since` defaults to 7 days ago for summary, groups and feedback, and 30 days ago for usage. Proposals and the queue use `since` only when you pass it, so open items never age out.
+- `since` defaults to 7 days ago for summary, groups, events and feedback, and 30 days ago for usage. Proposals and the queue use `since` only when you pass it, so open items never age out.
 - `status` and `kind` filter lists. The queue's `status` defaults to `open`.
 - `limit` defaults to 50, with a maximum of 500. `offset` defaults to 0.
 - `app` matters only for a server that holds several apps. When the database holds more than one app, a call without it is 400.
+
+### Events by time
+
+`GET /events` lists single events, to see who did what in a given half hour. It takes `since`, `until` (default now), `kind`, `limit` and `offset`. An event at exactly `since` or `until` is included. An event's `ts` is when its request ended, not when it started. `client` names the software, `actor` is the caller's hash, which changes every day at 00:00 UTC, and `detail.param_names` lists the query parameters that were used, never their values.
+
+It lists only what was stored. Events past the [volume caps](#volume-caps) are missing, and `/health` counts them as `suppressed`. The Node package does not have this endpoint. `telltale events` reads it from the [command line](cli.md#who-sent-the-slow-requests).
 
 ### Usage over time
 
@@ -188,7 +195,7 @@ Anyone can make your app record an error: a request to a path that does not exis
 | Cap | Default |
 |---|---|
 | Events per problem (fingerprint) a minute | 60 (`TELLTALE_MAX_EVENTS_PER_FP_MIN`) |
-| Events per caller a day | 500, for events made during a request |
+| Events per caller a day | 500 (`TELLTALE_MAX_EVENTS_PER_CALLER_DAY`, Python only), for events made during a request |
 | Events of each kind per app a day | 5000 (`TELLTALE_MAX_EVENTS_PER_DAY`), plus 1000 for signed-out callers |
 
 The first event of each problem each day is stored anyway, so a new problem always shows up. Each kind has its own budget, so a busy day of 404s does not crowd out server errors. Signed-out callers share their own budget of a fifth of the setting, so signed-in users always keep theirs. Events made outside a request, such as by a background job, use the main budget. An event past a cap is not stored; it is counted in `suppressed` in `/health`. The request counts (rollups) stay exact.
@@ -218,6 +225,7 @@ A group's status is one of `new`, `proposed`, `issued`, `resolved` or `ignored`.
 - Every string is scrubbed (see [Scrubbing](configuration.md#scrubbing)) and cut to its column width before it is stored.
 - A request method outside GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS is stored as `OTHER`. MCP tool calls use the method `TOOL`.
 - A client name or version sent in `X-Telltale-Client` or `X-Client-Name` is kept only when it is a plain token: letters, digits and `._+-`, up to 64 characters.
+- For software telltale does not know, the client name and version are the first word of its User-Agent. They are kept only when they are plain tokens like the ones above, the name starts with a letter, and the scrubber finds nothing in them. The rest of the User-Agent is never stored.
 - A feedback note is stored as its scrubbed text only. The text as typed is never written to the database.
 - A feedback `entity_type` must be a short identifier. If it is not, the type and the id are both dropped. The `entity_id` is scrubbed.
 - The browser sends `X-Telltale-Session`. A feedback note is linked to that session's latest error. Without a session it falls back to the sender's hash.
@@ -232,7 +240,7 @@ The schema is at version 5. An older database upgrades itself the first time tel
 
 ## Clients
 
-The Python `telltale.client` library and `telltale-client.js` in `js/` wrap the API with the same method names. The `telltale` command is built on the Python one; see [Command line](cli.md).
+The Python `telltale.client` library and `telltale-client.js` in `js/` wrap the API with the same method names; only the Python one has `events`. The `telltale` command is built on the Python one; see [Command line](cli.md).
 
 ```python
 from telltale.client import Client

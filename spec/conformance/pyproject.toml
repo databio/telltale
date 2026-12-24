@@ -1,6 +1,6 @@
 [project]
 name = "telltale-conformance"
-version = "0.1.0"
+version = "0.2.0"
 description = "Black-box conformance tests for the telltale API (API v3, schema version 5)"
 readme = "README.md"
 license = "BSD-2-Clause"

@@ -33,6 +33,7 @@ In Node, pass the option in the second column to `createTelltale`. An option win
 | `TELLTALE_TRUST_CF` | `trustCf` | `false` | Read the caller's address from `CF-Connecting-IP`. See [The caller's address](#the-callers-address). |
 | `TELLTALE_MAX_EVENTS_PER_FP_MIN` | `maxEventsPerFpMin` | `60` | Most events stored per fingerprint per minute. The rest are only counted. |
 | `TELLTALE_MAX_EVENTS_PER_DAY` | `maxEventsPerDay` | `5000` | Most events of each kind stored per day for signed-in callers. Signed-out callers share a fifth of it on top. Past it, only the first event of each problem that day is stored. See [Volume caps](api.md#volume-caps). |
+| `TELLTALE_MAX_EVENTS_PER_CALLER_DAY` | Python only (Node: always 500) | `500` | Most events of all kinds stored per caller per day. Past it, only the first event of each problem that day is stored. Raise it to keep a record of a crawler that runs for hours. |
 | `TELLTALE_MAX_FEEDBACK_PER_DAY` | `maxFeedbackPerDay` | `200` | Most feedback notes taken per day. Signed-out senders share a fifth of it. Past it, senders get 429. See [Public routes](api.md#public-routes). |
 | `TELLTALE_MAX_ROLLUP_KEYS_PER_MIN` | `maxRollupKeysPerMin` | `500` | Most rows the request counts may add per minute. Past it, requests are counted in one `<overflow>` row per status class. |
 | `TELLTALE_MAX_AUTH_FAILS_PER_MIN` | `maxAuthFailsPerMin`, option only | `20` | Refused API and intake calls per address per minute before the [lockout](api.md#lockout-after-failed-calls). |

@@ -554,7 +554,7 @@
     "path": "/api/v1/x",
     "expected": {
       "type": "unknown",
-      "name": "unknown",
+      "name": "node",
       "version": null,
       "surface": "api"
     }
@@ -572,6 +572,126 @@
   {
     "headers": {
       "User-Agent": "Dalvik/2.1.0"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "dalvik",
+      "version": "2.1.0",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "okhttp/4.9.1"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "okhttp",
+      "version": "4.9.1",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "Apache-HttpClient/4.5.13 (Java/17.0.2)"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "apache-httpclient",
+      "version": "4.5.13",
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "mytool (jane@example.org)"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "mytool",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "jane@example.org"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "unknown",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "192.0.2.7/1.0"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "unknown",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "mytool/192.0.2.7"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "mytool",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "434-555-0199"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "unknown",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "sk-abcdefghij0123456789"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "unknown",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "https://example.org/search?q=liver cancer"
+    },
+    "path": "/api/v1/x",
+    "expected": {
+      "type": "unknown",
+      "name": "unknown",
+      "version": null,
+      "surface": "api"
+    }
+  },
+  {
+    "headers": {
+      "User-Agent": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
     },
     "path": "/api/v1/x",
     "expected": {

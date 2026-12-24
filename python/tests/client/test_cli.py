@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from faketransport import event
 
 from telltale import cli
 from telltale.client import Client
@@ -14,6 +15,8 @@ from telltale.client import Client
         (["summary"], "server_error"),
         (["queue"], "proposal"),
         (["groups"], "abc123"),
+        (["events"], "unknown okhttp/4.9.1"),
+        (["events", "--by", "client"], "GET /search"),
         (["group", "abc123"], "fingerprint: abc123"),
         (["feedback"], "it broke"),
         (["proposals"], "Search returns nothing"),
@@ -50,6 +53,48 @@ def test_query_params_and_auth(run, fake):
         "kind": "server_error",
     }
     assert auth == "Bearer " + "k" * 20
+
+
+def test_totals_add_up_events_without_counting_a_request_twice():
+    curl = {"type": "script", "name": "curl", "version": "8.4.0"}
+    events = [
+        event(1, actor="a1", ts="2026-12-24T15:21:00Z", duration_ms=9000),
+        event(2, actor="a2", ts="2026-12-24T15:20:00Z", duration_ms=4000, route="/list"),
+        # one request that was slow and failed: two events, one duration
+        event(3, actor="a2", ts="2026-12-24T15:25:00Z", duration_ms=30000, status=500),
+        event(4, actor="a2", ts="2026-12-24T15:25:00Z", duration_ms=30000, kind="server_error"),
+        # one MCP tool call: the call, and the POST that carried it
+        event(5, actor="a1", client=curl, surface="mcp", method="TOOL", route="mcp:find"),
+        event(6, actor="a1", client=curl, surface="mcp", method="POST", route="/mcp"),
+        event(7, actor=None, kind="dead_end", client={"type": "unknown", "name": "unknown"}),
+    ]
+    by_client = {r["client"]: r for r in cli.totals(events, "client")}
+    assert list(by_client) == ["unknown okhttp/4.9.1", "script curl/8.4.0", "unknown"]
+    assert by_client["unknown okhttp/4.9.1"] == {
+        "client": "unknown okhttp/4.9.1",
+        "events": 4,
+        "addresses": 2,
+        "seconds": 43.0,
+        "longest": 30.0,
+        "first": "2026-12-24T15:20:00Z",
+        "last": "2026-12-24T15:25:00Z",
+        "busiest_route": "GET /search",
+    }
+    assert by_client["script curl/8.4.0"]["seconds"] == 2.0
+    seconds = {r["address"]: r["seconds"] for r in cli.totals(events, "address")}
+    assert seconds == {"a2": 34.0, "a1": 11.0, "-": 0}
+    failed = [e for e in events if e["kind"] == "server_error"]
+    assert cli.totals(failed, "route", "server_error")[0]["seconds"] == 30.0
+
+
+def test_events_by_reads_every_page_and_says_what_is_missing(run, fake):
+    fake.events = [event(i) for i in range(1200)]
+    fake.suppressed = 7
+    code, out, err = run("events", "--by", "client", "--json")
+    assert code == 0 and json.loads(out)[0]["events"] == 1200 and "7 events were not stored" in err
+    reads = [params for _, path, params, *_ in fake.calls if path == "/events"]
+    assert len(reads) == 3 and len({p["until"] for p in reads}) == 1
+    assert "7 events were not stored" in run("events")[1]
 
 
 def test_queue_default_open(run, fake):

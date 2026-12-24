@@ -6,6 +6,18 @@ description: What changed in each telltale release.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format. All telltale packages (Python, Node, browser, command line, reviewer) share one version number and are released together.
 
+## [0.2.0] - 2026-12-24
+
+The API is still version 3 and the database schema version 5, so there is nothing to migrate.
+
+### Added
+- `GET /events` lists single stored events by time and kind (Python). The conformance suite does not test it
+- `telltale events` prints them, or adds them up by client, address or route with `--by`, and says when events are missing because of a cap
+- `TELLTALE_MAX_EVENTS_PER_CALLER_DAY` sets how many events one caller may store a day (Python). The default stays 500
+
+### Changed
+- A client that telltale does not know keeps the name and version its User-Agent starts with, such as `okhttp/4.9.1`. Its type is still `unknown`. A name that holds an address, an email or a key is not kept
+
 ## [0.1.0] - 2026-12-23
 
 First public release. The API is version 3 and the database schema is version 5.

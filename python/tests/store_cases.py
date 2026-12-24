@@ -166,6 +166,8 @@ def test_records_round_trip(store):
         "i1",
         "s1",
     )
+    assert store.events(e["ts"], e["ts"], "dead_end") == [s]
+    assert store.events(EPOCH, EPOCH) == store.events(EPOCH, kind="slow_request") == []
     f = store.feedback.get("fb1")
     assert f["text_scrubbed"] == "hello there" and "text" not in f and "contact" not in f
     assert store.feedback.get("fb1", contact=True)["contact"] == "me@x.org"

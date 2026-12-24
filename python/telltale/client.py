@@ -189,6 +189,10 @@ class Client:
         """Read requests over time (GET /usage): since, until, bucket, by, tz, background."""
         return self._call("GET", "usage", {"app": app, **params})
 
+    def events(self, app: str | None = None, **params: Any) -> JsonList:
+        """List stored events by time, newest first (GET /events): since, until, kind, limit, offset."""
+        return self._call("GET", "events", {"app": app, **params})
+
     def queue(
         self,
         status: str = "open",

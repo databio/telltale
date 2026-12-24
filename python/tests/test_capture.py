@@ -2,6 +2,8 @@
 
 import json
 import sys
+import threading
+import time
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -297,6 +299,32 @@ def test_store_failure_never_reaches_the_app_and_drops_are_counted(lite):
         tt.shutdown()
 
 
+def test_a_stuck_database_does_not_hold_up_a_request(lite):
+    stuck, release = threading.Event(), threading.Event()
+
+    class Stuck(SqlStore):
+        def write_rollups(self, rows):
+            stuck.set()
+            release.wait(10)
+
+    tt = Telltale(
+        Config.from_env("a", "/api", db_url=lite, flush_seconds=3600), store=Stuck(lite, "a")
+    )
+    app = FastAPI()
+    tt.install(app)
+    try:
+        c = TestClient(app)
+        c.get("/nothing")
+        threading.Thread(target=tt.flush, daemon=True).start()
+        assert stuck.wait(10)
+        t0 = time.monotonic()
+        assert c.get("/nothing").status_code == 404
+        assert time.monotonic() - t0 < 2
+    finally:
+        release.set()
+        tt.shutdown()
+
+
 # ---- who the actor is ----
 def test_actor_hook_and_authenticated(small_app):
     tt, c = small_app(user_header=True)
@@ -460,6 +488,9 @@ def test_one_caller_stores_at_most_500_events_a_day(small_app):
         tt.dead_end("outside")  # outside a request there is no caller to count
     assert count() == {"flood": 550, "outside": 600}
     assert tt.limits.suppressed == 100
+    tt, c = small_app(max_events_per_caller_day=2)  # TELLTALE_MAX_EVENTS_PER_CALLER_DAY
+    stored = [tt.limits.allow_event("dead_end", "fp", "caller") for _ in range(3)]
+    assert stored == [True, True, False]
 
 
 def test_daily_budgets_start_over_each_day(monkeypatch):

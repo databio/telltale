@@ -57,12 +57,34 @@ FB = {
 }
 
 
+def event(i=1, **kw):
+    """An event as the API returns it."""
+    return {
+        "id": f"e{i}",
+        "app": "myapp",
+        "ts": "2026-11-20T00:00:00Z",
+        "kind": "slow_request",
+        "code": "slow_request",
+        "surface": "api",
+        "method": "GET",
+        "route": "/search",
+        "status": 200,
+        "duration_ms": 2000,
+        "client": {"type": "unknown", "name": "okhttp", "version": "4.9.1"},
+        "actor": "addr1",
+        "detail": {"param_names": ["query", "limit"]},
+        **kw,
+    }
+
+
 class Fake:
     """Records requests and answers like the API."""
 
     def __init__(self):
         self.calls = []
         self.proposal = dict(PROPOSAL)
+        self.events = [event()]
+        self.suppressed = 0
         self.fail = {}  # path -> status
 
     def __call__(self, request):
@@ -84,7 +106,14 @@ class Fake:
             return httpx.Response(200, json=META)
         if path == "/health":
             return httpx.Response(
-                200, json={"ok": True, "store": "sql", "buffered": 0, "dropped": 0}
+                200,
+                json={
+                    "ok": True,
+                    "store": "sql",
+                    "buffered": 0,
+                    "dropped": 0,
+                    "suppressed": self.suppressed,
+                },
             )
         if path == "/summary":
             return httpx.Response(
@@ -114,6 +143,10 @@ class Fake:
                     }
                 ],
             )
+        if path == "/events":
+            q = request.url.params
+            start = int(q.get("offset", 0))
+            return httpx.Response(200, json=self.events[start : start + int(q.get("limit", 50))])
         if path == "/groups":
             return httpx.Response(200, json=[GROUP])
         if path.startswith("/groups/"):

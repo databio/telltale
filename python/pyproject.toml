@@ -1,6 +1,6 @@
 [project]
 name = "telltale"
-version = "0.1.0"
+version = "0.2.0"
 description = "Usage and feedback capture for web apps, the API that serves what it records, and the command line and reviewer that read it"
 readme = "README.md"
 license = "BSD-2-Clause"

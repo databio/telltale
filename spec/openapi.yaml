@@ -177,6 +177,32 @@ paths:
         "400": {$ref: "#/components/responses/BadRequest"}
         "404": {$ref: "#/components/responses/NotFound"}
         "422": {$ref: "#/components/responses/Invalid"}
+  /events:
+    get:
+      tags: [groups]
+      operationId: listEvents
+      summary: "Optional (SPEC 7, Python only): the stored events of a time window, newest first"
+      description: |
+        `since` and `until` are both included, and `since` after `until` is 400. An event's `ts` is when its request
+        ended. Events past a volume cap were not stored and are missing here; `/health` counts them as `suppressed`.
+      security: [{readKey: []}]
+      parameters:
+        - {$ref: "#/components/parameters/app"}
+        - {$ref: "#/components/parameters/since"}
+        - name: until
+          in: query
+          description: "End of the window, ISO-8601; default now."
+          schema: {type: string, format: date-time}
+        - name: kind
+          in: query
+          schema: {$ref: "data-model.schema.json#/$defs/event/properties/kind"}
+        - {$ref: "#/components/parameters/limit"}
+        - {$ref: "#/components/parameters/offset"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: array, items: {$ref: "data-model.schema.json#/$defs/event"}}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Invalid"}
   /groups/{fingerprint}:
     parameters:
       - {name: fingerprint, in: path, required: true, schema: {type: string, minLength: 16, maxLength: 16}}
@@ -367,7 +393,7 @@ components:
     since:
       name: since
       in: query
-      description: "Start of window, ISO-8601. Default is now minus 7 days for /summary, /groups and /feedback; /queue and /proposals apply it only when passed."
+      description: "Start of window, ISO-8601. Default is now minus 7 days for /summary, /groups, /events and /feedback; /queue and /proposals apply it only when passed."
       schema: {type: string, format: date-time}
     limit:
       name: limit

@@ -36,9 +36,11 @@ Each request gets one client type. The rules run in order, and the first match w
 6. A known crawler, such as `Googlebot` or `GPTBot`: `crawler`.
 7. A generic HTTP library, such as `python-requests` or `curl`: `script`.
 8. A browser User-Agent: `browser`.
-9. Anything else: `unknown`.
+9. Anything else: `unknown`, with the name and version its User-Agent starts with, such as `okhttp/4.9.1`.
 
 Rule 7 catches many agents. An agent that calls your API through an ordinary HTTP library looks like any other script from its headers. Your app often knows better, from the API key it issued, and that is why the hook runs first. See [How to label your agents](how-to/label-agents.md).
+
+Rule 9 keeps only the first word of the User-Agent, and only when it looks like the name of a program. A word that holds an address, an email or a key is not stored, and neither is the rest of the User-Agent.
 
 ## What telltale never stores
 

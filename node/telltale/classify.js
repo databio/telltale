@@ -2,6 +2,8 @@
 // SPEC section 4: deterministic client classification, first match wins.
 // Mirrors python/telltale/classify.py (shared fixtures: spec/ua_cases.json).
 
+const { scrub } = require('./scrub.js')
+
 const AI_AGENTS = ['Claude-User', 'claude-code', 'ChatGPT-User', 'OAI-SearchBot', 'Perplexity-User', 'anthropic-ai', 'openai', 'cursor', 'windsurf', 'copilot']
 const CRAWLERS = ['Googlebot', 'bingbot', 'GPTBot', 'ClaudeBot', 'CCBot', 'Bytespider', 'facebookexternalhit']
 const SCRIPTS = ['python-requests', 'python-httpx', 'aiohttp', 'httr', 'curl', 'Wget', 'node-fetch', 'undici', 'axios', 'Go-http-client', 'libcurl']
@@ -39,6 +41,21 @@ function origin(url) {
 }
 
 const info = (type, name, version = null) => ({ type, name, version })
+
+/**
+ * A client on none of the lists: type `unknown`, named by the first word of its User-Agent. The word is what the
+ * caller typed, so a name must start with a letter, and the name and the version are each kept only when they are
+ * plain tokens that the scrubber leaves alone (no address, email or key).
+ */
+function unlisted(ua) {
+  const word = ua.trim().split(/\s+/)[0]
+  const i = word.indexOf('/')
+  const name = i < 0 ? word : word.slice(0, i)
+  const ver = i < 0 ? '' : word.slice(i + 1)
+  const plain = (v) => TOKEN.test(v) && scrub(v) === v
+  if (!plain(name) || !/^[A-Za-z]/.test(name)) return info('unknown', 'unknown')
+  return info('unknown', name.toLowerCase(), plain(ver) ? ver : null)
+}
 
 /**
  * classify(headers, opts) -> {type, name, version}
@@ -90,7 +107,7 @@ function classify(headers, opts = {}) {
     if (seen.some((o) => allowed.has(o))) return info('browser', 'web')
     return info('browser', 'unknown-origin')
   }
-  return info('unknown', 'unknown')
+  return unlisted(String(h['user-agent'] || ''))
 }
 
 /** Surface: mcp if the path is the MCP mount, ui for browsers, cli for own clients, else api. */
